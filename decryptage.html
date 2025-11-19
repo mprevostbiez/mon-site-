@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Encrypt & Decrypt</title>
+<style>
+    body {
+        font-family: 'Segoe UI', sans-serif;
+        background: linear-gradient(135deg, #1e1e2f, #2c2c44);
+        color: #fff;
+        padding: 40px;
+    }
+    .container {
+        max-width: 750px;
+        margin: auto;
+        background: rgba(255,255,255,0.08);
+        padding: 30px;
+        border-radius: 18px;
+        box-shadow: 0 8px 25px rgba(0,0,0,0.35);
+        backdrop-filter: blur(8px);
+    }
+    h1 {
+        text-align: center;
+        margin-bottom: 25px;
+        font-size: 28px;
+        font-weight: 600;
+    }
+    label {
+        font-weight: 600;
+        margin-top: 15px;
+        display: block;
+    }
+    textarea, input {
+        width: 100%;
+        background: rgba(255,255,255,0.15);
+        border: none;
+        padding: 12px;
+        color: #fff;
+        border-radius: 10px;
+        margin-top: 6px;
+        outline: none;
+        font-size: 14px;
+    }
+    textarea {
+        height: 120px;
+    }
+    button {
+        padding: 12px 20px;
+        border: none;
+        border-radius: 10px;
+        margin-top: 20px;
+        font-size: 15px;
+        cursor: pointer;
+        transition: 0.25s;
+        font-weight: bold;
+    }
+    .decrypt { background: #ff6b6b; }
+    .decrypt:hover { background: #ff8787; }
+    .encrypt { background: #4ecdc4; }
+    .encrypt:hover { background: #72e0d9; }
+    #result {
+        margin-top: 25px;
+        padding: 15px;
+        background: rgba(255,255,255,0.12);
+        border-radius: 10px;
+        min-height: 40px;
+        white-space: pre-wrap;
+    }
+</style>
+</head>
+<body>
+
+<div class="container">
+<h1>Encrypt & Decrypt</h1>
+
+<label>Clé AES (hex 64):</label>
+<input id="key" value="1b366942d69a03ec99c7ade6f28e8b7138a432858b01f25322f7048c5f2035db">
+
+<label>Texte chiffré (Base64 IV+ciphertext) :</label>
+<textarea id="inputCipher"></textarea>
+
+<button class="decrypt" onclick="decrypt()">Déchiffrer</button>
+
+<label>Texte en clair à chiffrer :</label>
+<textarea id="inputPlain"></textarea>
+
+<button class="encrypt" onclick="encrypt()">Chiffrer</button>
+
+<h3>Résultat :</h3>
+<div id="result"></div>
+</div>
+
+<script>
+function hexToBytes(hex){
+    return new Uint8Array(hex.match(/.{1,2}/g).map(b=>parseInt(b,16)));
+}
+function bytesToBase64(bytes){
+    let bin = '';
+    bytes.forEach(b => bin += String.fromCharCode(b));
+    return btoa(bin);
+}
+function concat(a,b){
+    let c = new Uint8Array(a.length + b.length);
+    c.set(a); c.set(b, a.length);
+    return c;
+}
+
+async function decrypt(){
+    try {
+        const b64 = document.getElementById("inputCipher").value.trim();
+        const keyHex = document.getElementById("key").value.trim();
+        const raw = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+        const iv = raw.slice(0,16);
+        const ciphertext = raw.slice(16);
+        const key = hexToBytes(keyHex);
+
+        const cryptoKey = await crypto.subtle.importKey("raw", key, "AES-CBC", false, ["decrypt"]);
+        const decrypted = await crypto.subtle.decrypt({name:"AES-CBC", iv}, cryptoKey, ciphertext);
+
+        document.getElementById("result").textContent = new TextDecoder().decode(decrypted);
+    } catch(e) {
+        document.getElementById("result").textContent = "Erreur : " + e;
+    }
+}
+
+async function encrypt(){
+    try {
+        const text = document.getElementById("inputPlain").value;
+        const keyHex = document.getElementById("key").value.trim();
+        const key = hexToBytes(keyHex);
+        const iv = crypto.getRandomValues(new Uint8Array(16));
+
+        const cryptoKey = await crypto.subtle.importKey("raw", key, "AES-CBC", false, ["encrypt"]);
+        const encrypted = await crypto.subtle.encrypt({name:"AES-CBC", iv}, cryptoKey, new TextEncoder().encode(text));
+
+        const encryptedBytes = new Uint8Array(encrypted);
+        const combined = concat(iv, encryptedBytes);
+
+        document.getElementById("result").textContent = bytesToBase64(combined);
+    } catch(e){
+        document.getElementById("result").textContent = "Erreur : " + e;
+    }
+}
+</script>
+
+</body>
+</html>
